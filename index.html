@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ponto Eletrônico · CTOSM</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --navy:#15324A;
+    --navy-deep:#0D2333;
+    --teal:#2E8B74;
+    --teal-deep:#20705C;
+    --sand:#F3F5F3;
+    --paper:#FFFFFF;
+    --ink:#1A211E;
+    --ink-soft:#5B6864;
+    --line:#DCE3DF;
+    --brick:#B34430;
+    --amber:#B8842C;
+    --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--sand);
+    color:var(--ink);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+  }
+  header.top{
+    background:var(--navy);
+    color:#fff;
+    padding:22px 28px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px;
+    border-bottom:3px solid var(--teal);
+  }
+  header.top .brand{display:flex; flex-direction:column; gap:2px;}
+  header.top .brand strong{font-size:1.15rem; letter-spacing:.2px;}
+  header.top .brand span{font-size:.8rem; color:#B9C6CE;}
+  header.top .clock{
+    font-family:var(--mono);
+    font-size:1.6rem;
+    letter-spacing:1px;
+    text-align:right;
+  }
+  header.top .clock .data{display:block; font-size:.78rem; color:#B9C6CE; font-family:var(--sans); margin-top:2px;}
+
+  nav.tabs{
+    display:flex;
+    background:var(--navy-deep);
+    padding:0 28px;
+    overflow-x:auto;
+  }
+  nav.tabs button{
+    background:none;
+    border:none;
+    color:#9FB2BC;
+    padding:13px 18px;
+    font-size:.92rem;
+    cursor:pointer;
+    border-bottom:3px solid transparent;
+    white-space:nowrap;
+  }
+  nav.tabs button.active{color:#fff; border-bottom-color:var(--teal);}
+  nav.tabs button:hover{color:#fff;}
+
+  main{max-width:920px; margin:0 auto; padding:26px 20px 60px;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .card{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:22px;
+    margin-bottom:18px;
+  }
+  .card h2{margin:0 0 4px; font-size:1.05rem;}
+  .card .sub{color:var(--ink-soft); font-size:.86rem; margin:0 0 16px;}
+
+  label{display:block; font-size:.82rem; color:var(--ink-soft); margin-bottom:5px;}
+  select, input{
+    width:100%;
+    padding:10px 11px;
+    border:1px solid var(--line);
+    border-radius:4px;
+    font-size:.95rem;
+    font-family:var(--sans);
+    background:#fff;
+    color:var(--ink);
+  }
+  select:focus, input:focus{outline:2px solid var(--teal); outline-offset:1px;}
+
+  .row{display:flex; gap:14px; flex-wrap:wrap;}
+  .row > *{flex:1; min-width:160px;}
+
+  .punch-grid{
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:12px;
+    margin-top:18px;
+  }
+  @media (max-width:640px){.punch-grid{grid-template-columns:repeat(2,1fr);}}
+
+  .punch-btn{
+    border:1px solid var(--line);
+    background:#fff;
+    border-radius:6px;
+    padding:18px 10px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  .punch-btn .lbl{display:block; font-size:.82rem; color:var(--ink-soft); margin-bottom:8px;}
+  .punch-btn .val{display:block; font-family:var(--mono); font-size:1.15rem; font-weight:600;}
+  .punch-btn:not(.done):hover{border-color:var(--teal);}
+  .punch-btn:not(.done){cursor:pointer;}
+  .punch-btn.done{background:#F0F7F4; border-color:var(--teal); cursor:default;}
+  .punch-btn.done .val{color:var(--teal-deep);}
+  .punch-btn.pending .val{color:var(--ink-soft);}
+  .punch-btn[disabled]{opacity:.45; cursor:not-allowed;}
+
+  .status-line{margin-top:14px; font-size:.84rem; color:var(--ink-soft); min-height:18px;}
+  .status-line.err{color:var(--brick);}
+  .status-line.ok{color:var(--teal-deep);}
+
+  button.btn{
+    background:var(--teal);
+    color:#fff;
+    border:none;
+    border-radius:4px;
+    padding:10px 16px;
+    font-size:.9rem;
+    cursor:pointer;
+  }
+  button.btn:hover{background:var(--teal-deep);}
+  button.btn.ghost{background:none; color:var(--navy); border:1px solid var(--line);}
+  button.btn.ghost:hover{border-color:var(--navy);}
+  button.btn.danger{background:none; color:var(--brick); border:1px solid var(--brick);}
+
+  table{width:100%; border-collapse:collapse; font-size:.87rem;}
+  th, td{text-align:left; padding:9px 8px; border-bottom:1px solid var(--line);}
+  th{color:var(--ink-soft); font-weight:600; font-size:.78rem; text-transform:uppercase; letter-spacing:.4px;}
+  tr.falta td{color:var(--brick);}
+  tr.hoje td{background:#F0F7F4;}
+  td.num{font-family:var(--mono);}
+
+  .summary-grid{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:18px;}
+  .summary-box{
+    flex:1; min-width:140px;
+    background:var(--sand);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:14px 16px;
+  }
+  .summary-box .n{font-family:var(--mono); font-size:1.5rem; font-weight:600; color:var(--navy);}
+  .summary-box .l{font-size:.78rem; color:var(--ink-soft); margin-top:2px;}
+
+  .servidor-list{margin-top:16px;}
+  .servidor-item{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:11px 0; border-bottom:1px solid var(--line);
+  }
+  .servidor-item:last-child{border-bottom:none;}
+  .servidor-item .nm{font-weight:600; font-size:.92rem;}
+  .servidor-item .mt{color:var(--ink-soft); font-size:.8rem;}
+  .badge{
+    font-size:.72rem; padding:3px 8px; border-radius:20px;
+    background:#F0F7F4; color:var(--teal-deep); border:1px solid var(--teal);
+  }
+  .badge.off{background:#F7EFEC; color:var(--brick); border-color:var(--brick);}
+
+  .geo-note{font-size:.76rem; color:var(--ink-soft); margin-top:10px; display:flex; gap:6px; align-items:flex-start;}
+
+  .auth-box{max-width:340px;}
+  .auth-switch{background:none; border:none; color:var(--teal-deep); font-size:.82rem; cursor:pointer; padding:0; margin-top:12px; text-decoration:underline;}
+  .admin-session{display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px;}
+  .admin-session .who{font-size:.86rem; color:var(--ink-soft);}
+  .admin-row{
+    display:grid; grid-template-columns:1fr 110px auto auto;
+    gap:10px; align-items:end; padding:10px 0; border-bottom:1px solid var(--line);
+  }
+  .admin-row:last-child{border-bottom:none;}
+  .admin-row .lbl2{font-size:.8rem; color:var(--ink-soft); margin-bottom:5px; display:block;}
+  .admin-row button{padding:9px 12px; font-size:.8rem;}
+  @media (max-width:640px){.admin-row{grid-template-columns:1fr 1fr; grid-template-rows:auto auto;}}
+
+  @media print{
+    header.top, nav.tabs, .no-print{display:none !important;}
+    body{background:#fff;}
+    main{max-width:100%; padding:0;}
+    .card{border:none; padding:0;}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <strong>Ponto Eletrônico</strong>
+    <span>CTOSM · Secretaria Municipal de Saúde de Cuiabá</span>
+  </div>
+  <div class="clock">
+    <span id="relogio">--:--:--</span>
+    <span class="data" id="dataAtual">-- de -- de ----</span>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab-btn active" data-view="registrar">Registrar ponto</button>
+  <button class="tab-btn" data-view="relatorio">Relatório mensal</button>
+  <button class="tab-btn" data-view="servidores">Servidores</button>
+  <button class="tab-btn" data-view="admin">Administração</button>
+</nav>
+
+<main>
+
+  <!-- REGISTRAR -->
+  <section class="view active" id="view-registrar">
+    <div class="card">
+      <h2>Quem está batendo o ponto?</h2>
+      <p class="sub">Selecione seu nome para ver e registrar as marcações do dia.</p>
+      <label for="selServidor">Servidor</label>
+      <select id="selServidor"></select>
+
+      <div class="punch-grid" id="punchGrid">
+        <div class="punch-btn" data-tipo="entrada_manha"><span class="lbl">Entrada</span><span class="val">—</span></div>
+        <div class="punch-btn" data-tipo="saida_almoco"><span class="lbl">Saída almoço</span><span class="val">—</span></div>
+        <div class="punch-btn" data-tipo="entrada_tarde"><span class="lbl">Entrada tarde</span><span class="val">—</span></div>
+        <div class="punch-btn" data-tipo="saida"><span class="lbl">Saída</span><span class="val">—</span></div>
+      </div>
+
+      <div class="status-line" id="statusLine"></div>
+      <div class="geo-note">📍 Cada marcação registra sua localização no momento do clique, junto com o horário.</div>
+    </div>
+
+    <div class="card">
+      <h2>Marcações de hoje — equipe</h2>
+      <p class="sub" id="hojeResumoSub">Todos os registros do dia, de todos os servidores.</p>
+      <table>
+        <thead><tr><th>Servidor</th><th>Entrada</th><th>Saída almoço</th><th>Entrada tarde</th><th>Saída</th></tr></thead>
+        <tbody id="hojeTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- RELATÓRIO -->
+  <section class="view" id="view-relatorio">
+    <div class="card">
+      <h2>Espelho de ponto mensal</h2>
+      <p class="sub">Horas trabalhadas e faltas por servidor, considerando dias úteis (seg–sex).</p>
+      <div class="row">
+        <div>
+          <label for="relServidor">Servidor</label>
+          <select id="relServidor"></select>
+        </div>
+        <div>
+          <label for="relMes">Mês</label>
+          <input type="month" id="relMes">
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <button class="btn ghost no-print" id="btnGerarRelatorio">Gerar relatório</button>
+        <button class="btn ghost no-print" id="btnImprimir">Imprimir</button>
+      </div>
+    </div>
+
+    <div class="card" id="relatorioResultado" style="display:none;">
+      <h2 id="relTitulo">—</h2>
+      <div class="summary-grid">
+        <div class="summary-box"><div class="n" id="sumHoras">0h00</div><div class="l">horas trabalhadas</div></div>
+        <div class="summary-box"><div class="n" id="sumDias">0</div><div class="l">dias com registro</div></div>
+        <div class="summary-box"><div class="n" id="sumFaltas">0</div><div class="l">faltas (dias úteis)</div></div>
+        <div class="summary-box"><div class="n" id="sumIncompletos">0</div><div class="l">dias incompletos</div></div>
+      </div>
+      <table>
+        <thead><tr><th>Data</th><th>Dia</th><th>Entrada</th><th>Saída almoço</th><th>Entrada tarde</th><th>Saída</th><th>Horas</th></tr></thead>
+        <tbody id="relTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SERVIDORES -->
+  <section class="view" id="view-servidores">
+    <div class="card">
+      <h2>Cadastrar servidor</h2>
+      <div class="row">
+        <div>
+          <label for="novoNome">Nome</label>
+          <input type="text" id="novoNome" placeholder="Nome completo">
+        </div>
+        <div>
+          <label for="novaMatricula">Matrícula</label>
+          <input type="text" id="novaMatricula" placeholder="Ex: 4921684">
+        </div>
+        <div>
+          <label for="novoCargo">Cargo</label>
+          <input type="text" id="novoCargo" placeholder="Opcional">
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <button class="btn" id="btnAddServidor">Cadastrar</button>
+      </div>
+      <div class="status-line" id="statusServidor"></div>
+    </div>
+
+    <div class="card">
+      <h2>Equipe</h2>
+      <div class="servidor-list" id="listaServidores"></div>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section class="view" id="view-admin">
+
+    <div class="card" id="authCard">
+      <h2 id="authTitulo">Entrar como administrador</h2>
+      <p class="sub" id="authSub">Só administradores podem alterar ou excluir marcações da equipe.</p>
+
+      <div class="auth-box">
+        <div style="margin-bottom:12px;">
+          <label for="authEmail">E-mail</label>
+          <input type="email" id="authEmail" placeholder="voce@cuiaba.mt.gov.br">
+        </div>
+        <div style="margin-bottom:12px;">
+          <label for="authSenha">Senha</label>
+          <input type="password" id="authSenha" placeholder="••••••••">
+        </div>
+        <div id="authConfirmaWrap" style="display:none; margin-bottom:12px;">
+          <label for="authSenha2">Confirmar senha</label>
+          <input type="password" id="authSenha2" placeholder="••••••••">
+        </div>
+        <button class="btn" id="btnAuthAcao">Entrar</button>
+        <div>
+          <button class="auth-switch" id="btnAuthSwitch">Primeiro acesso? Criar conta de administrador</button>
+        </div>
+        <div class="status-line" id="authStatus"></div>
+      </div>
+    </div>
+
+    <div class="card" id="adminPainel" style="display:none;">
+      <div class="admin-session">
+        <span class="who">Logado como <strong id="adminEmailAtual"></strong></span>
+        <button class="btn ghost" id="btnLogout" style="padding:7px 12px; font-size:.82rem;">Sair</button>
+      </div>
+      <h2>Editar marcações</h2>
+      <p class="sub">Escolha o servidor e a data. Ajuste o horário de cada marcação ou exclua uma marcação lançada por engano.</p>
+      <div class="row">
+        <div>
+          <label for="admServidor">Servidor</label>
+          <select id="admServidor"></select>
+        </div>
+        <div>
+          <label for="admData">Data</label>
+          <input type="date" id="admData">
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <button class="btn ghost" id="btnAdmBuscar">Buscar marcações</button>
+      </div>
+
+      <div id="admRegistros" style="margin-top:18px;"></div>
+      <div class="status-line" id="admStatus"></div>
+    </div>
+
+  </section>
+
+</main>
+
+<script>
+const SUPABASE_URL = 'https://cqopgqmsjwfczhbiishj.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IAtEhn366TvslxurRLPfyA_zJ625Slv';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const TIPOS = ['entrada_manha','saida_almoco','entrada_tarde','saida'];
+const TZ = 'America/Cuiaba';
+
+let servidores = [];
+let servidorAtualId = null;
+
+// ---------- relógio ----------
+function tick(){
+  const now = new Date();
+  document.getElementById('relogio').textContent = now.toLocaleTimeString('pt-BR', {timeZone: TZ});
+  document.getElementById('dataAtual').textContent = now.toLocaleDateString('pt-BR', {timeZone: TZ, weekday:'long', day:'2-digit', month:'long', year:'numeric'});
+}
+tick();
+setInterval(tick, 1000);
+
+function hojeStr(){
+  return new Date().toLocaleDateString('sv-SE', {timeZone: TZ}); // yyyy-mm-dd
+}
+function horaStr(iso){
+  return new Date(iso).toLocaleTimeString('pt-BR', {timeZone: TZ, hour:'2-digit', minute:'2-digit'});
+}
+
+// ---------- tabs ----------
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('view-'+btn.dataset.view).classList.add('active');
+  });
+});
+
+// ---------- servidores ----------
+async function carregarServidores(){
+  const {data, error} = await sb.from('ponto_servidores').select('*').order('nome');
+  if(error){ console.error(error); return; }
+  servidores = data;
+  renderSelects();
+  renderListaServidores();
+}
+
+function renderSelects(){
+  const ativos = servidores.filter(s=>s.ativo);
+  const optsHtml = ativos.map(s=>`<option value="${s.id}">${s.nome}</option>`).join('');
+  const selReg = document.getElementById('selServidor');
+  const selRel = document.getElementById('relServidor');
+  const prevReg = selReg.value;
+  selReg.innerHTML = optsHtml;
+  selRel.innerHTML = optsHtml;
+  if(ativos.some(s=>s.id===prevReg)) selReg.value = prevReg;
+  servidorAtualId = selReg.value || (ativos[0] && ativos[0].id) || null;
+}
+
+function renderListaServidores(){
+  const el = document.getElementById('listaServidores');
+  if(servidores.length===0){ el.innerHTML = '<p class="sub">Nenhum servidor cadastrado ainda.</p>'; return; }
+  el.innerHTML = servidores.map(s=>`
+    <div class="servidor-item">
+      <div>
+        <div class="nm">${s.nome}</div>
+        <div class="mt">Matrícula ${s.matricula}${s.cargo ? ' · '+s.cargo : ''}</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="badge ${s.ativo ? '' : 'off'}">${s.ativo ? 'ativo' : 'inativo'}</span>
+        <button class="btn ghost" data-toggle="${s.id}" data-ativo="${s.ativo}" style="padding:6px 10px; font-size:.78rem;">${s.ativo ? 'Desativar' : 'Reativar'}</button>
+      </div>
+    </div>
+  `).join('');
+  el.querySelectorAll('[data-toggle]').forEach(b=>{
+    b.addEventListener('click', async ()=>{
+      const id = b.dataset.toggle;
+      const ativo = b.dataset.ativo === 'true';
+      await sb.from('ponto_servidores').update({ativo: !ativo}).eq('id', id);
+      await carregarServidores();
+    });
+  });
+}
+
+document.getElementById('btnAddServidor').addEventListener('click', async ()=>{
+  const nome = document.getElementById('novoNome').value.trim();
+  const matricula = document.getElementById('novaMatricula').value.trim();
+  const cargo = document.getElementById('novoCargo').value.trim();
+  const status = document.getElementById('statusServidor');
+  if(!nome || !matricula){ status.textContent = 'Preencha nome e matrícula.'; status.className='status-line err'; return; }
+  const {error} = await sb.from('ponto_servidores').insert({nome, matricula, cargo: cargo || null});
+  if(error){ status.textContent = 'Erro ao cadastrar: '+error.message; status.className='status-line err'; return; }
+  status.textContent = 'Servidor cadastrado.';
+  status.className = 'status-line ok';
+  document.getElementById('novoNome').value = '';
+  document.getElementById('novaMatricula').value = '';
+  document.getElementById('novoCargo').value = '';
+  await carregarServidores();
+  await renderPunchGrid();
+});
+
+document.getElementById('selServidor').addEventListener('change', async (e)=>{
+  servidorAtualId = e.target.value;
+  await renderPunchGrid();
+});
+
+// ---------- registrar ponto ----------
+async function renderPunchGrid(){
+  const grid = document.getElementById('punchGrid');
+  const btns = grid.querySelectorAll('.punch-btn');
+  if(!servidorAtualId){
+    btns.forEach(b=>{ b.classList.add('done'); b.querySelector('.val').textContent='—'; });
+    return;
+  }
+  const {data, error} = await sb.from('ponto_registros')
+    .select('*')
+    .eq('servidor_id', servidorAtualId)
+    .eq('data', hojeStr());
+  if(error){ console.error(error); return; }
+
+  const porTipo = {};
+  (data||[]).forEach(r=>{ porTipo[r.tipo] = r; });
+
+  btns.forEach(b=>{
+    const tipo = b.dataset.tipo;
+    const reg = porTipo[tipo];
+    const val = b.querySelector('.val');
+    if(reg){
+      b.classList.add('done');
+      b.classList.remove('pending');
+      val.textContent = horaStr(reg.horario);
+    } else {
+      b.classList.remove('done');
+      val.textContent = 'bater';
+    }
+  });
+  await renderHojeEquipe();
+}
+
+async function registrarBatida(tipo){
+  const status = document.getElementById('statusLine');
+  if(!servidorAtualId){ status.textContent = 'Selecione um servidor.'; status.className = 'status-line err'; return; }
+  status.textContent = 'Obtendo localização...';
+  status.className = 'status-line';
+
+  const gravar = async (lat, lng, precisao)=>{
+    const {error} = await sb.from('ponto_registros').insert({
+      servidor_id: servidorAtualId,
+      tipo,
+      latitude: lat,
+      longitude: lng,
+      precisao: precisao
+    });
+    if(error){
+      status.textContent = 'Erro ao registrar: '+error.message;
+      status.className = 'status-line err';
+      return;
+    }
+    status.textContent = 'Ponto registrado às ' + new Date().toLocaleTimeString('pt-BR', {timeZone: TZ}) + '.';
+    status.className = 'status-line ok';
+    await renderPunchGrid();
+  };
+
+  if(!navigator.geolocation){
+    await gravar(null, null, null);
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos)=> gravar(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+    (err)=>{
+      status.textContent = 'Localização não disponível (' + err.message + '). Registrando sem geolocalização.';
+      status.className = 'status-line err';
+      gravar(null, null, null);
+    },
+    { enableHighAccuracy:true, timeout:8000 }
+  );
+}
+
+document.getElementById('punchGrid').addEventListener('click', (e)=>{
+  const btn = e.target.closest('.punch-btn');
+  if(!btn || btn.classList.contains('done')) return;
+  registrarBatida(btn.dataset.tipo);
+});
+
+async function renderHojeEquipe(){
+  const tbody = document.getElementById('hojeTbody');
+  const ativos = servidores.filter(s=>s.ativo);
+  if(ativos.length===0){ tbody.innerHTML = ''; return; }
+  const {data, error} = await sb.from('ponto_registros').select('*').eq('data', hojeStr());
+  if(error){ console.error(error); return; }
+  const porServidor = {};
+  (data||[]).forEach(r=>{
+    porServidor[r.servidor_id] = porServidor[r.servidor_id] || {};
+    porServidor[r.servidor_id][r.tipo] = r.horario;
+  });
+  tbody.innerHTML = ativos.map(s=>{
+    const reg = porServidor[s.id] || {};
+    return `<tr>
+      <td>${s.nome}</td>
+      <td class="num">${reg.entrada_manha ? horaStr(reg.entrada_manha) : '—'}</td>
+      <td class="num">${reg.saida_almoco ? horaStr(reg.saida_almoco) : '—'}</td>
+      <td class="num">${reg.entrada_tarde ? horaStr(reg.entrada_tarde) : '—'}</td>
+      <td class="num">${reg.saida ? horaStr(reg.saida) : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ---------- relatório mensal ----------
+function diffHoras(iniISO, fimISO){
+  return (new Date(fimISO) - new Date(iniISO)) / 3600000;
+}
+function fmtHoras(h){
+  const sinal = h < 0 ? '-' : '';
+  h = Math.abs(h);
+  const hh = Math.floor(h);
+  const mm = Math.round((h - hh) * 60);
+  return `${sinal}${hh}h${String(mm).padStart(2,'0')}`;
+}
+function ehDiaUtil(date){
+  const d = date.getDay();
+  return d !== 0 && d !== 6;
+}
+
+document.getElementById('relMes').value = hojeStr().slice(0,7);
+
+document.getElementById('btnGerarRelatorio').addEventListener('click', gerarRelatorio);
+document.getElementById('btnImprimir').addEventListener('click', ()=>window.print());
+
+async function gerarRelatorio(){
+  const servidorId = document.getElementById('relServidor').value;
+  const mesVal = document.getElementById('relMes').value; // yyyy-mm
+  if(!servidorId || !mesVal) return;
+  const servidor = servidores.find(s=>s.id===servidorId);
+
+  const [ano, mes] = mesVal.split('-').map(Number);
+  const primeiroDia = new Date(ano, mes-1, 1);
+  const ultimoDia = new Date(ano, mes, 0);
+  const dataIni = mesVal + '-01';
+  const dataFim = mesVal + '-' + String(ultimoDia.getDate()).padStart(2,'0');
+
+  const {data, error} = await sb.from('ponto_registros')
+    .select('*')
+    .eq('servidor_id', servidorId)
+    .gte('data', dataIni)
+    .lte('data', dataFim)
+    .order('data');
+  if(error){ console.error(error); return; }
+
+  const porDia = {};
+  (data||[]).forEach(r=>{
+    porDia[r.data] = porDia[r.data] || {};
+    porDia[r.data][r.tipo] = r.horario;
+  });
+
+  const hojeReal = hojeStr();
+  let totalHoras = 0, diasComRegistro = 0, faltas = 0, incompletos = 0;
+  const linhas = [];
+
+  for(let d = new Date(primeiroDia); d <= ultimoDia; d.setDate(d.getDate()+1)){
+    const dataStr = d.toLocaleDateString('sv-SE'); // yyyy-mm-dd local
+    const util = ehDiaUtil(d);
+    if(!util) continue; // relatório considera apenas dias úteis
+
+    const reg = porDia[dataStr];
+    const diaLabel = d.toLocaleDateString('pt-BR', {weekday:'short'}).replace('.','');
+    const dataLabel = d.toLocaleDateString('pt-BR');
+
+    if(!reg){
+      const passou = dataStr < hojeReal;
+      linhas.push({dataLabel, diaLabel, reg:null, horas:0, falta: passou, futuro: !passou});
+      if(passou) faltas++;
+      continue;
+    }
+    diasComRegistro++;
+    let horasDia = 0;
+    let completo = true;
+    if(reg.entrada_manha && reg.saida_almoco) horasDia += diffHoras(reg.entrada_manha, reg.saida_almoco);
+    else completo = false;
+    if(reg.entrada_tarde && reg.saida) horasDia += diffHoras(reg.entrada_tarde, reg.saida);
+    else completo = false;
+    if(!completo) incompletos++;
+    totalHoras += horasDia;
+    linhas.push({dataLabel, diaLabel, reg, horas:horasDia, falta:false, futuro:false, hoje: dataStr===hojeReal});
+  }
+
+  document.getElementById('relTitulo').textContent = `${servidor.nome} — ${primeiroDia.toLocaleDateString('pt-BR', {month:'long', year:'numeric'})}`;
+  document.getElementById('sumHoras').textContent = fmtHoras(totalHoras);
+  document.getElementById('sumDias').textContent = diasComRegistro;
+  document.getElementById('sumFaltas').textContent = faltas;
+  document.getElementById('sumIncompletos').textContent = incompletos;
+
+  document.getElementById('relTbody').innerHTML = linhas.map(l=>{
+    const cls = l.falta ? 'falta' : (l.hoje ? 'hoje' : '');
+    const r = l.reg || {};
+    return `<tr class="${cls}">
+      <td>${l.dataLabel}</td>
+      <td>${l.diaLabel}</td>
+      <td class="num">${r.entrada_manha ? horaStr(r.entrada_manha) : (l.falta ? 'falta' : '—')}</td>
+      <td class="num">${r.saida_almoco ? horaStr(r.saida_almoco) : '—'}</td>
+      <td class="num">${r.entrada_tarde ? horaStr(r.entrada_tarde) : '—'}</td>
+      <td class="num">${r.saida ? horaStr(r.saida) : '—'}</td>
+      <td class="num">${l.reg ? fmtHoras(l.horas) : '—'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('relatorioResultado').style.display = 'block';
+}
+
+// ---------- administração (login / painel de edição) ----------
+let modoCriarConta = false;
+let sessaoAtual = null;
+let ehAdmin = false;
+
+function tzOffset(dataStr, horaStr){
+  return `${dataStr}T${horaStr}:00-04:00`; // America/Cuiaba, sem horário de verão
+}
+function horaLocalDeISO(iso){
+  return new Date(iso).toLocaleTimeString('pt-BR', {timeZone: TZ, hour:'2-digit', minute:'2-digit', hour12:false});
+}
+
+document.getElementById('btnAuthSwitch').addEventListener('click', ()=>{
+  modoCriarConta = !modoCriarConta;
+  document.getElementById('authTitulo').textContent = modoCriarConta ? 'Criar conta de administrador' : 'Entrar como administrador';
+  document.getElementById('authConfirmaWrap').style.display = modoCriarConta ? 'block' : 'none';
+  document.getElementById('btnAuthAcao').textContent = modoCriarConta ? 'Criar conta' : 'Entrar';
+  document.getElementById('btnAuthSwitch').textContent = modoCriarConta ? 'Já tem conta? Entrar' : 'Primeiro acesso? Criar conta de administrador';
+  document.getElementById('authStatus').textContent = '';
+});
+
+document.getElementById('btnAuthAcao').addEventListener('click', async ()=>{
+  const email = document.getElementById('authEmail').value.trim();
+  const senha = document.getElementById('authSenha').value;
+  const status = document.getElementById('authStatus');
+  status.className = 'status-line';
+
+  if(!email || !senha){ status.textContent = 'Preencha e-mail e senha.'; status.className='status-line err'; return; }
+
+  if(modoCriarConta){
+    const senha2 = document.getElementById('authSenha2').value;
+    if(senha.length < 6){ status.textContent = 'A senha precisa ter pelo menos 6 caracteres.'; status.className='status-line err'; return; }
+    if(senha !== senha2){ status.textContent = 'As senhas não conferem.'; status.className='status-line err'; return; }
+
+    status.textContent = 'Criando conta...';
+    const {data, error} = await sb.auth.signUp({email, password: senha});
+    if(error){ status.textContent = 'Erro ao criar conta: '+error.message; status.className='status-line err'; return; }
+
+    // tenta se registrar como administrador (só funciona se ainda não houver
+    // nenhum admin cadastrado, ou se quem está logado já for admin)
+    if(data.user){
+      const {error: errAdmin} = await sb.from('ponto_admins').insert({id: data.user.id, email});
+      if(errAdmin){
+        status.textContent = 'Conta criada, mas já existe um administrador. Peça para ele te cadastrar, ou fale comigo se você é o primeiro acesso.';
+        status.className = 'status-line err';
+        return;
+      }
+    }
+    status.textContent = 'Conta de administrador criada.';
+    status.className = 'status-line ok';
+  } else {
+    status.textContent = 'Entrando...';
+    const {error} = await sb.auth.signInWithPassword({email, password: senha});
+    if(error){ status.textContent = 'E-mail ou senha inválidos.'; status.className='status-line err'; return; }
+  }
+  await checarSessao();
+});
+
+document.getElementById('btnLogout').addEventListener('click', async ()=>{
+  await sb.auth.signOut();
+  await checarSessao();
+});
+
+async function checarSessao(){
+  const {data:{session}} = await sb.auth.getSession();
+  sessaoAtual = session;
+  if(!session){
+    ehAdmin = false;
+    document.getElementById('authCard').style.display = 'block';
+    document.getElementById('adminPainel').style.display = 'none';
+    return;
+  }
+  const {data: adminRow} = await sb.from('ponto_admins').select('id').eq('id', session.user.id).maybeSingle();
+  ehAdmin = !!adminRow;
+  if(!ehAdmin){
+    document.getElementById('authStatus').textContent = 'Essa conta não tem permissão de administrador.';
+    document.getElementById('authStatus').className = 'status-line err';
+    document.getElementById('authCard').style.display = 'block';
+    document.getElementById('adminPainel').style.display = 'none';
+    return;
+  }
+  document.getElementById('authCard').style.display = 'none';
+  document.getElementById('adminPainel').style.display = 'block';
+  document.getElementById('adminEmailAtual').textContent = session.user.email;
+  const ativos = servidores.filter(s=>s.ativo);
+  document.getElementById('admServidor').innerHTML = ativos.map(s=>`<option value="${s.id}">${s.nome}</option>`).join('');
+  document.getElementById('admData').value = hojeStr();
+}
+
+document.getElementById('btnAdmBuscar').addEventListener('click', buscarRegistrosAdmin);
+
+const TIPO_LABEL = {
+  entrada_manha: 'Entrada',
+  saida_almoco: 'Saída almoço',
+  entrada_tarde: 'Entrada tarde',
+  saida: 'Saída'
+};
+
+async function buscarRegistrosAdmin(){
+  const servidorId = document.getElementById('admServidor').value;
+  const data = document.getElementById('admData').value;
+  const status = document.getElementById('admStatus');
+  if(!servidorId || !data){ status.textContent = 'Escolha servidor e data.'; status.className='status-line err'; return; }
+  status.textContent = '';
+
+  const {data: regs, error} = await sb.from('ponto_registros').select('*').eq('servidor_id', servidorId).eq('data', data);
+  if(error){ status.textContent = 'Erro ao buscar: '+error.message; status.className='status-line err'; return; }
+
+  const porTipo = {};
+  (regs||[]).forEach(r=>{ porTipo[r.tipo] = r; });
+
+  const wrap = document.getElementById('admRegistros');
+  wrap.innerHTML = TIPOS.map(tipo=>{
+    const r = porTipo[tipo];
+    const horaVal = r ? horaLocalDeISO(r.horario) : '';
+    return `<div class="admin-row" data-tipo="${tipo}" data-id="${r ? r.id : ''}">
+      <div>
+        <span class="lbl2">${TIPO_LABEL[tipo]}</span>
+        <input type="time" class="admHora" value="${horaVal}">
+      </div>
+      <div></div>
+      <button class="btn ghost admSalvar">Salvar</button>
+      <button class="btn danger admExcluir" ${r ? '' : 'disabled'}>Excluir</button>
+    </div>`;
+  }).join('');
+
+  wrap.querySelectorAll('.admSalvar').forEach(btn=>{
+    btn.addEventListener('click', async (e)=>{
+      const row = e.target.closest('.admin-row');
+      const tipo = row.dataset.tipo;
+      const id = row.dataset.id;
+      const horaVal = row.querySelector('.admHora').value;
+      if(!horaVal){ status.textContent = 'Preencha um horário antes de salvar.'; status.className='status-line err'; return; }
+      const iso = tzOffset(data, horaVal);
+      if(id){
+        const {error: errUp} = await sb.from('ponto_registros').update({horario: iso}).eq('id', id);
+        if(errUp){ status.textContent = 'Erro ao salvar: '+errUp.message; status.className='status-line err'; return; }
+      } else {
+        const {error: errIns} = await sb.from('ponto_registros').insert({servidor_id: servidorId, tipo, data, horario: iso});
+        if(errIns){ status.textContent = 'Erro ao salvar: '+errIns.message; status.className='status-line err'; return; }
+      }
+      status.textContent = 'Alteração salva.';
+      status.className = 'status-line ok';
+      await buscarRegistrosAdmin();
+    });
+  });
+
+  wrap.querySelectorAll('.admExcluir').forEach(btn=>{
+    btn.addEventListener('click', async (e)=>{
+      const row = e.target.closest('.admin-row');
+      const id = row.dataset.id;
+      if(!id) return;
+      if(!confirm('Excluir esta marcação?')) return;
+      const {error: errDel} = await sb.from('ponto_registros').delete().eq('id', id);
+      if(errDel){ status.textContent = 'Erro ao excluir: '+errDel.message; status.className='status-line err'; return; }
+      status.textContent = 'Marcação excluída.';
+      status.className = 'status-line ok';
+      await buscarRegistrosAdmin();
+    });
+  });
+}
+
+sb.auth.onAuthStateChange(()=>{ checarSessao(); });
+
+// ---------- init ----------
+(async function init(){
+  await carregarServidores();
+  await renderPunchGrid();
+  await checarSessao();
+})();
+</script>
+
+</body>
+</html>
